@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Netzwerk Quiz - OSI & Co.</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); 
+            color: #eee; 
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 30px; color: #e94560; }
+        
+        .progress { 
+            background: rgba(255,255,255,0.1); 
+            border-radius: 10px; 
+            height: 10px; 
+            margin-bottom: 30px;
+        }
+        .progress-bar { 
+            background: linear-gradient(90deg, #e94560, #0f9b8e); 
+            height: 100%; 
+            border-radius: 10px; 
+            transition: width 0.3s;
+        }
+        
+        .question-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 20px;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .question-card h2 { 
+            color: #0f9b8e; 
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+        
+        .options { display: flex; flex-direction: column; gap: 12px; }
+        
+        .option {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 15px 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .option:hover { 
+            border-color: #0f9b8e; 
+            background: rgba(15, 155, 142, 0.1);
+        }
+        .option.selected { 
+            border-color: #e94560; 
+            background: rgba(233, 69, 96, 0.1);
+        }
+        .option.correct { 
+            border-color: #0f9b8e; 
+            background: rgba(15, 155, 142, 0.2);
+        }
+        .option.wrong { 
+            border-color: #e94560; 
+            background: rgba(233, 69, 96, 0.2);
+        }
+        
+        .explanation {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            display: none;
+            border-left: 4px solid #0f9b8e;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #e94560, #0f9b8e);
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            color: white;
+            font-size: 1.1em;
+            cursor: pointer;
+            margin: 20px auto;
+            display: block;
+            transition: transform 0.2s;
+        }
+        .btn:hover { transform: scale(1.05); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .result-card {
+            text-align: center;
+            padding: 50px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+            display: none;
+        }
+        .result-card h2 { font-size: 2.5em; margin-bottom: 20px; }
+        .score { font-size: 4em; color: #e94560; font-weight: bold; }
+        .score-text { font-size: 1.5em; color: #aaa; margin: 20px 0; }
+        
+        .stats { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 20px; 
+            margin-top: 30px;
+        }
+        .stat { 
+            background: rgba(255,255,255,0.05); 
+            padding: 20px; 
+            border-radius: 15px;
+        }
+        .stat-value { font-size: 2em; color: #0f9b8e; font-weight: bold; }
+        .stat-label { color: #aaa; font-size: 0.9em; }
+        
+        .q-num { color: #666; font-size: 0.9em; margin-bottom: 10px; }
+        
+        @media (max-width: 600px) {
+            .question-card { padding: 20px; }
+            .stats { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🌐 Netzwerk Quiz</h1>
+    <div class="progress"><div class="progress-bar" id="progress"></div></div>
+    <div id="quiz"></div>
+    <button class="btn" id="nextBtn" onclick="nextQuestion()" disabled>Nächste Frage</button>
+    
+    <div class="result-card" id="result">
+        <h2>🎯 Quiz beendet!</h2>
+        <div class="score" id="finalScore">0%</div>
+        <div class="score-text" id="scoreText">Weiter üben!</div>
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-value" id="correctCount">0</div>
+                <div class="stat-label">Richtig</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="wrongCount">0</div>
+                <div class="stat-label">Falsch</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="totalQ">0</div>
+                <div class="stat-label">Fragen</div>
+            </div>
+        </div>
+        <button class="btn" onclick="location.reload()">Nochmal</button>
+    </div>
+</div>
+
+<script>
+const questions = [
+    {
+        q: "Welches OSI-Layer regelt die Form des Inhaltes (Mail, Web, Filesharing)?",
+        options: ["Layer 5 - Session Layer", "Layer 6 - Presentation Layer", "Layer 7 - Application Layer", "Layer 4 - Transport Layer"],
+        correct: 2,
+        explain: "Layer 7 (Application Layer) regelt die Form des Inhaltes wie Mail, Web oder Filesharing."
+    },
+    {
+        q: "Welches Layer regelt die Hardware-Adressierung?",
+        options: ["Layer 1 - Physical", "Layer 2 - Datalink", "Layer 3 - Network", "Layer 4 - Transport"],
+        correct: 1,
+        explain: "Layer 2 (Datalink Layer) regelt die Hardware-Adressierung über MAC-Adressen."
+    },
+    {
+        q: "Welche Protokolle gehören zu Layer 7?",
+        options: ["TCP, UDP", "IP, ARP, ICMP", "HTTP(S), FTP, DNS, SMTP", "MAC, IMEI"],
+        correct: 2,
+        explain: "HTTP(S), FTP, DNS, SMTP, POP3, IMAP sind typische Layer 7 Protokolle."
+    },
+    {
+        q: "Welches Gerät arbeitet auf Layer 3?",
+        options: ["Switch", "Hub", "Router", "Repeater"],
+        correct: 2,
+        explain: "Router arbeiten auf Layer 3 (Network Layer) und vermitteln zwischen verschiedenen Netzen."
+    },
+    {
+        q: "Welches Layer regelt Segmentierung und Kennzeichnung von Datenpaketen?",
+        options: ["Layer 2 - Datalink", "Layer 3 - Network", "Layer 4 - Transport", "Layer 5 - Session"],
+        correct: 2,
+        explain: "Layer 4 (Transport Layer) regelt Segmentierung und Kennzeichnung von Datenpaketen (TCP/UDP)."
+    },
+    {
+        q: "Was bedeutet CSMA/CD?",
+        options: ["Carrier Sense Multiple Access / Collision Detection", "Collision Sense Multiple Access / Carrier Detection", "Carrier Signal Multiple Access / Collision Detection", "None of the above"],
+        correct: 0,
+        explain: "CSMA/CD = Carrier Sense Multiple Access / Collision Detection - prüft ob Übertragungskanal frei ist."
+    },
+    {
+        q: "Welche Kabelart eignet sich für lange Entfernungen und Außeneinsatz?",
+        options: ["Cat 5 Kupfer", "Cat 7 Kupfer", "Multimode Glasfaser", "Singlemode Glasfaser"],
+        correct: 3,
+        explain: "Singlemode Glasfaser hat hohe Reichweite und eignet sich für Außeneinsatz und lange Entfernungen."
+    },
+    {
+        q: "Welche Topologie verwendet einen zentralen Switch?",
+        options: ["Bus-Topologie", "Ring-Topologie", "Stern-Topologie", "Mesh-Topologie"],
+        correct: 2,
+        explain: "Bei der Stern-Topologie sind alle Geräte über einen zentralen Switch verbunden."
+    },
+    {
+        q: "Welches WLAN-Band hat mehr Kanäle die sich nicht überlappen?",
+        options: ["2.4 GHz", "5 GHz", "60 GHz", "Beide gleich"],
+        correct: 1,
+        explain: "5 GHz Band hat 20-30 Kanäle die sich nicht überlappen, weniger Störungen, höhere Geschwindigkeit."
+    },
+    {
+        q: "Wie viele Bit hat eine MAC-Adresse?",
+        options: ["32 Bit", "48 Bit", "64 Bit", "128 Bit"],
+        correct: 1,
+        explain: "MAC-Adressen sind 48 Bit lang (6 Byte), dargestellt in Hexadezimal."
+    },
+    {
+        q: "Was macht ein Switch im Gegensatz zu einem Hub?",
+        options: ["Sendet an alle Ports", "Leitet Pakete direkt ans Ziel", "Verstärkt Signale", "Filtert Pakete"],
+        correct: 1,
+        explain: "Ein Switch leitet Pakete direkt ans Ziel mittels MAC-Adresstabelle, ein Hub sendet an alle."
+    },
+    {
+        q: "Was verhindert STP?",
+        options: ["MAC-Spoofing", "Broadcast-Storms und Loops", "ARP-Spoofing", "IP-Konflikte"],
+        correct: 1,
+        explain: "STP (Spanning Tree Protocol) verhindert Loops und Broadcast-Storms in Switch-Netzwerken."
+    },
+    {
+        q: "Wie viele Bit hat eine IPv6-Adresse?",
+        options: ["32 Bit", "64 Bit", "96 Bit", "128 Bit"],
+        correct: 3,
+        explain: "IPv6-Adressen sind 128 Bit lang (8 Blöcke à 16 Bit)."
+    },
+    {
+        q: "Warum wird NAT bei IPv6 nicht benötigt?",
+        options: ["IPv6 ist schneller", "IPv6 hat sehr großen Adressraum", "IPv6 ist sicherer", "IPv6 kein Broadcasting"],
+        correct: 1,
+        explain: "IPv6 hat einen so großen Adressraum dass jedes Gerät eine eindeutige öffentliche Adresse haben kann."
+    },
+    {
+        q: "Welches Protokoll auf Layer 4 ist verbindungslos?",
+        options: ["TCP", "UDP", "HTTP", "FTP"],
+        correct: 1,
+        explain: "UDP (User Datagram Protocol) ist verbindungslos, TCP ist verbindungsorientiert."
+    },
+    {
+        q: "Welche Ports nutzt SMTP typischerweise?",
+        options: ["21, 22", "25, 465, 587", "80, 443", "110, 143"],
+        correct: 1,
+        explain: "SMTP nutzt Ports 25 (unverschlüsselt), 465 (SSL), 587 (TLS/StartTLS)."
+    },
+    {
+        q: "Was ist ein Socket?",
+        options: ["Physischer Anschluss", "Kombination aus IP und Port", "Netzwerkkarte", "Switch-Port"],
+        correct: 1,
+        explain: "Ein Socket ist die Kombination aus IP-Adresse und Port-Nummer."
+    },
+    {
+        q: "Was ersetzt Broadcast in IPv6?",
+        options: ["Unicast", "Multicast", "Anycast", "Nichts"],
+        correct: 1,
+        explain: "In IPv6 gibt es keinen Broadcast mehr, er wird durch Multicast ersetzt."
+    },
+    {
+        q: "Welche IPv6-Adresse entspricht APIPA bei IPv4?",
+        options: ["::1", "fe80::", "2001::", "ff02::"],
+        correct: 1,
+        explain: "Die Link-Local-Adresse fe80:: entspricht der APIPA (169.254.x.x) bei IPv4."
+    },
+    {
+        q: "Was passiert bei MAC-Adressen-Überschwemmung?",
+        options: ["Switch crashed", "Switch wechselt in Hub-Modus", "Netzwerk wird schneller", "Nichts"],
+        correct: 1,
+        explain: "Bei MAC-Flooding kann der Switch in Hub-Modus wechseln und Traffic an alle Ports senden."
+    },
+    // === SUBNETTING ===
+    {
+        q: "Wie viele Hosts kann das Netzwerk 192.168.10.0/28 maximal enthalten?",
+        options: ["14 Hosts", "16 Hosts", "30 Hosts", "32 Hosts"],
+        correct: 0,
+        explain: "/28 = 4 Host-Bits → 2^4 = 16 Adressen - 2 (Netzwerk + Broadcast) = 14 nutzbare Hosts."
+    },
+    {
+        q: "Welche Broadcast-Adresse hat das Netzwerk 172.16.45.0/18?",
+        options: ["172.16.45.255", "172.16.63.255", "172.16.127.255", "172.16.255.255"],
+        correct: 1,
+        explain: "/18 = Blockgröße 64. Netzwerk beginnt bei 172.16.0.0, nächstes bei 172.16.64.0. Broadcast = 172.16.63.255."
+    },
+    {
+        q: "Zu welchem Netzwerk passt die Subnetzmaske 255.255.224.0?",
+        options: ["/16", "/18", "/19", "/20"],
+        correct: 2,
+        explain: "255.255.224.0 = 11111111.11111111.11100000.00000000 = 19 Einsen = /19."
+    },
+    {
+        q: "Wie viele Subnetze entstehen bei /27 aus einem /24 Netzwerk?",
+        options: ["4 Subnetze", "8 Subnetze", "16 Subnetze", "32 Subnetze"],
+        correct: 1,
+        explain: "/27 - /24 = 3 zusätzliche Bits → 2^3 = 8 Subnetze."
+    },
+    {
+        q: "Was ist die erste nutzbare Host-Adresse im Netzwerk 10.20.30.0/24?",
+        options: ["10.20.30.0", "10.20.30.1", "10.20.30.254", "10.20.30.255"],
+        correct: 1,
+        explain: ".0 ist die Netzwerk-Adresse, .1 ist der erste nutzbare Host."
+    },
+    {
+        q: "Was ist die Broadcast-Adresse von 192.168.1.128/26?",
+        options: ["192.168.1.191", "192.168.1.192", "192.168.1.255", "192.168.1.223"],
+        correct: 0,
+        explain: "/26 = Blockgröße 64. Netzwerk 192.168.1.128, Broadcast = 128 + 63 = 191."
+    },
+    {
+        q: "Wie viele Host-Bits hat ein /29 Netzwerk?",
+        options: ["3 Host-Bits", "5 Host-Bits", "29 Host-Bits", "8 Host-Bits"],
+        correct: 0,
+        explain: "/29 = 29 Netzwerk-Bits, also 32 - 29 = 3 Host-Bits."
+    },
+    {
+        q: "Welche Subnetzmaske gehört zu einem /22 Netzwerk?",
+        options: ["255.255.0.0", "255.255.240.0", "255.255.252.0", "255.255.255.0"],
+        correct: 2,
+        explain: "/22 = 11111111.11111111.11111100.00000000 = 255.255.252.0."
+    },
+    {
+        q: "Wie viele nutzbare Hosts hat ein /30 Netzwerk?",
+        options: ["1 Host", "2 Hosts", "4 Hosts", "0 Hosts"],
+        correct: 1,
+        explain: "/30 = 2 Host-Bits → 4 Adressen - 2 = 2 nutzbare Hosts (ideal für Point-to-Point Links)."
+    },
+    {
+        q: "In welchem Subnetz liegt die IP 172.16.100.50/18?",
+        options: ["172.16.0.0/18", "172.16.64.0/18", "172.16.96.0/18", "172.16.100.0/18"],
+        correct: 1,
+        explain: "/18 = Blockgröße 64. 100 liegt zwischen 64 und 127, also Subnetz 172.16.64.0/18."
+    }
+];
+
+let current = 0;
+let score = 0;
+let answered = false;
+
+function renderQuestion() {
+    const q = questions[current];
+    document.getElementById('progress').style.width = ((current / questions.length) * 100) + '%';
+    
+    let html = `
+        <div class="q-num">Frage ${current + 1} von ${questions.length}</div>
+        <div class="question-card">
+            <h2>${q.q}</h2>
+            <div class="options">
+                ${q.options.map((opt, i) => `
+                    <div class="option" onclick="selectAnswer(${i})" id="opt${i}">
+                        ${String.fromCharCode(65 + i)}) ${opt}
+                    </div>
+                `).join('')}
+            </div>
+            <div class="explanation" id="explain">${q.explain}</div>
+        </div>
+    `;
+    
+    document.getElementById('quiz').innerHTML = html;
+    document.getElementById('nextBtn').disabled = true;
+    answered = false;
+}
+
+function selectAnswer(i) {
+    if (answered) return;
+    answered = true;
+    
+    const q = questions[current];
+    const options = document.querySelectorAll('.option');
+    
+    options.forEach((opt, idx) => {
+        opt.classList.remove('selected');
+        if (idx === q.correct) {
+            opt.classList.add('correct');
+        } else if (idx === i && i !== q.correct) {
+            opt.classList.add('wrong');
+        }
+    });
+    
+    if (i === q.correct) {
+        score++;
+    }
+    
+    document.getElementById('explain').style.display = 'block';
+    document.getElementById('nextBtn').disabled = false;
+}
+
+function nextQuestion() {
+    current++;
+    if (current >= questions.length) {
+        showResult();
+    } else {
+        renderQuestion();
+    }
+}
+
+function showResult() {
+    document.getElementById('quiz').style.display = 'none';
+    document.getElementById('nextBtn').style.display = 'none';
+    
+    const percent = Math.round((score / questions.length) * 100);
+    const result = document.getElementById('result');
+    
+    document.getElementById('finalScore').textContent = percent + '%';
+    document.getElementById('correctCount').textContent = score;
+    document.getElementById('wrongCount').textContent = questions.length - score;
+    document.getElementById('totalQ').textContent = questions.length;
+    
+    let text = '';
+    if (percent >= 90) text = '🏆 Exzellent! Du bist ready!';
+    else if (percent >= 70) text = '👍 Gut! Weiter üben!';
+    else if (percent >= 50) text = '📚 Naja, mehr lernen!';
+    else text = '❌ Nochmal durchgehen!';
+    
+    document.getElementById('scoreText').textContent = text;
+    result.style.display = 'block';
+    document.getElementById('progress').style.width = '100%';
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
